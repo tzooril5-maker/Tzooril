@@ -1,5 +1,5 @@
 // Service worker: lets the app work offline after the first visit
-const CACHE = 'chef-menu-v1';
+const CACHE = 'chef-menu-v2';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/app.js', 'js/store.js', 'js/calc.js', 'js/docs.js', 'js/utils.js', 'js/icons.js',
