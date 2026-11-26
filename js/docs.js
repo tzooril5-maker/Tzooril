@@ -143,25 +143,52 @@ export function quoteDocHtml(state, q, c) {
 }
 
 /* ---------------- PDF ---------------- */
+/**
+ * ספריית הציור מאבדת רווחים בין מילים בעברית.
+ * עוטפים כל מילה ב-span כך שכל מילה ממוקמת לפי הפריסה של הדפדפן.
+ */
+function splitWords(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (/\S\s+\S/.test(walker.currentNode.nodeValue)) nodes.push(walker.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    for (const part of n.nodeValue.split(/(\s+)/)) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(part));
+      else {
+        const sp = document.createElement('span');
+        // סימן כיוון מימין-לשמאל — כדי שפסיקים ונקודות יופיעו בצד הנכון
+        sp.textContent = /[\u0590-\u05FF]/.test(part) ? `\u200F${part}\u200F` : part;
+        frag.appendChild(sp);
+      }
+    }
+    n.replaceWith(frag);
+  }
+}
+
 export async function makePdf(state, q, c) {
   if (!window.html2pdf) throw new Error('ספריית PDF לא נטענה');
   const holder = document.createElement('div');
   holder.className = 'qdoc-render';
   holder.innerHTML = quoteDocHtml(state, q, c);
   document.body.appendChild(holder);
+  const scrollY = window.scrollY;
+  window.scrollTo(0, 0);
   try {
     if (document.fonts?.ready) await document.fonts.ready;
     await Promise.all(
       [...holder.querySelectorAll('img')].map((img) => (img.complete ? null : img.decode().catch(() => {})))
     );
     const el = holder.firstElementChild;
+    splitWords(el);
     const blob = await window
       .html2pdf()
       .set({
         margin: [8, 0, 10, 0],
         filename: fileBase(q) + '.pdf',
         image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0, windowWidth: 794 },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['css', 'legacy'], avoid: '.qd-avoid, .qd-dish' },
       })
@@ -170,6 +197,7 @@ export async function makePdf(state, q, c) {
     return new File([blob], fileBase(q) + '.pdf', { type: 'application/pdf' });
   } finally {
     holder.remove();
+    window.scrollTo(0, scrollY);
   }
 }
 

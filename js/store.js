@@ -194,9 +194,9 @@ function seed() {
     version: DATA_VERSION,
     settings: {
       business: {
-        name: 'השם של העסק שלך',
-        tagline: 'קייטרינג שף לאירועים',
-        phone: '',
+        name: 'T.H אירועי שף',
+        tagline: 'קייטרינג ואירועי שף',
+        phone: '055-55-211-25',
         email: '',
         address: '',
         taxId: '',
@@ -204,7 +204,8 @@ function seed() {
         chefName: '',
       },
       logo: '',
-      brandColor: '#B08D57',
+      logoInit: false,
+      brandColor: '#B8902F',
       vatRate: 18,
       depositPercent: 30,
       validityDays: 14,
