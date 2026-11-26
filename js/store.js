@@ -1,0 +1,317 @@
+// שמירת נתונים על המכשיר (IndexedDB) — ללא שרת, הכל נשאר אצלך
+import { uid, debounce } from './utils.js';
+
+const DB_NAME = 'chef-menu';
+const STORE = 'kv';
+const KEY = 'state';
+export const DATA_VERSION = 1;
+
+let dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbPromise;
+}
+
+async function idbGet(key) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const r = d.transaction(STORE).objectStore(STORE).get(key);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbPut(key, value) {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export const TAGS = [
+  'מומלץ השף',
+  'טבעוני',
+  'צמחוני',
+  'ללא גלוטן',
+  'בשרי',
+  'חלבי',
+  'פרווה',
+  'דגים',
+  'חריף',
+  'מכיל אגוזים',
+];
+
+export const EVENT_TYPES = [
+  'חתונה',
+  'בר / בת מצווה',
+  'ברית / בריתה',
+  'יום הולדת',
+  'אירוע חברה',
+  'ערב פרטי / ארוחת שף',
+  'חינה',
+  'אירוסין',
+  'אחר',
+];
+
+export const UNIT_LABELS = {
+  person: 'לסועד',
+  unit: 'ליחידה / מגש',
+};
+export const EXTRA_UNIT_LABELS = {
+  fixed: 'מחיר קבוע',
+  person: 'לסועד',
+  hour: 'לשעה (× כמות)',
+  unit: 'ליחידה',
+};
+
+/** רעיונות לחבילות — המלצות שאפשר להוסיף בלחיצה */
+export const PACKAGE_IDEAS = [
+  {
+    name: 'קלאסיק',
+    description: 'כל מה שאירוע טוב צריך: קבלת פנים, ראשונות, עיקריות, תוספות וקינוח.',
+    price: 185,
+    quotas: { 'קבלת פנים': 2, ראשונות: 2, עיקריות: 2, תוספות: 2, קינוחים: 1 },
+    color: '#6B7F5E',
+  },
+  {
+    name: 'זהב',
+    description: 'מבחר רחב יותר, מנות שף נבחרות ושולחן קינוחים.',
+    price: 245,
+    quotas: { 'קבלת פנים': 3, ראשונות: 3, עיקריות: 2, תוספות: 3, קינוחים: 2 },
+    color: '#B08D57',
+  },
+  {
+    name: 'שולחן השף — פרימיום',
+    description: 'חוויה מלאה: מבחר מקסימלי, מנות דגל ובר שתייה.',
+    price: 330,
+    quotas: { 'קבלת פנים': 4, ראשונות: 3, עיקריות: 3, תוספות: 3, קינוחים: 3, 'שתייה ובר': 2 },
+    color: '#7A3E3E',
+  },
+  {
+    name: 'קוקטייל וקבלת פנים',
+    description: 'אירוע עמידה: מגשי אירוח, ביסים חמים ובר — בלי ישיבה.',
+    price: 140,
+    quotas: { 'קבלת פנים': 6, 'שתייה ובר': 2 },
+    color: '#4E6A7A',
+  },
+  {
+    name: 'ברנץ׳ חגיגי',
+    description: 'בוקר מפנק: מאפים, סלטים, מנות ביצים ודגים, קינוח ושתייה חמה.',
+    price: 135,
+    quotas: { 'קבלת פנים': 2, ראשונות: 3, עיקריות: 1, קינוחים: 1, 'שתייה ובר': 1 },
+    color: '#C98B3A',
+  },
+  {
+    name: 'ארוחת שף אינטימית',
+    description: 'עד 30 סועדים, מנות מוגשות לשולחן בסגנון טעימות.',
+    price: 390,
+    quotas: { ראשונות: 3, עיקריות: 2, קינוחים: 2 },
+    color: '#3A2E25',
+  },
+];
+
+export const PACKAGE_NAME_IDEAS = [
+  'קלאסיק',
+  'זהב',
+  'פלטינה',
+  'שולחן השף',
+  'טעמי שוק',
+  'בוטיק',
+  'גראנד',
+  'ים תיכוני',
+  'מזרח חם',
+  'ברנץ׳ חגיגי',
+  'קוקטייל',
+  'טעימות שף',
+];
+
+function seed() {
+  const cat = (name) => ({ id: uid(), name });
+  const cats = [
+    cat('קבלת פנים'),
+    cat('ראשונות'),
+    cat('עיקריות'),
+    cat('תוספות'),
+    cat('קינוחים'),
+    cat('שתייה ובר'),
+  ];
+  const [rec, first, main, side, dessert, bar] = cats.map((c) => c.id);
+  const d = (catId, name, desc, cost, price, tags = [], unit = 'person') => ({
+    id: uid(),
+    catId,
+    name,
+    desc,
+    img: '',
+    cost,
+    price,
+    unit,
+    tags,
+    active: true,
+  });
+  const dishes = [
+    d(rec, 'ברוסקטת עגבניות שרי ובזיליקום', 'לחם מחמצת קלוי, שמן זית, שום קונפי', 4, 12, ['טבעוני']),
+    d(rec, 'טרטר סלמון על קרקר אורז', 'אבוקדו, שומשום, צ׳ילי ירוק', 9, 22, ['דגים', 'ללא גלוטן']),
+    d(rec, 'סיגרים במילוי בשר', 'טחינה ירוקה ועמבה', 6, 16, ['בשרי']),
+    d(rec, 'מיני טאקו פטריות', 'פטריות צלויות, סלסה ירוקה, קרם קשיו', 5, 14, ['טבעוני', 'מכיל אגוזים']),
+    d(first, 'קרפצ׳יו בקר', 'שמן זית כמהין, רוקט, פרמזן', 18, 42, ['בשרי', 'ללא גלוטן', 'מומלץ השף']),
+    d(first, 'סלט ירוק עם סלק ואגסים', 'ויניגרט הדרים, אגוזי מלך מסוכרים', 7, 24, ['טבעוני', 'מכיל אגוזים']),
+    d(first, 'סביצ׳ה דג לבן', 'לימון, כוסברה, בצל סגול', 15, 38, ['דגים', 'ללא גלוטן']),
+    d(main, 'אסאדו בבישול ארוך', '12 שעות בתנור, ציר יין אדום', 38, 85, ['בשרי', 'מומלץ השף']),
+    d(main, 'פילה לברק בחמאת לימון', 'עשבי תיבול ושקדים קלויים', 30, 72, ['דגים', 'מכיל אגוזים']),
+    d(main, 'פרגיות על הגריל', 'מרינדת סומק ושום', 22, 58, ['בשרי', 'ללא גלוטן']),
+    d(main, 'ריזוטו פטריות יער', 'קרם קשיו ושמן כמהין', 12, 46, ['טבעוני', 'ללא גלוטן']),
+    d(side, 'תפוחי אדמה צלויים', 'רוזמרין ומלח גס', 3, 12, ['טבעוני', 'ללא גלוטן']),
+    d(side, 'אורז פרסי עם עשבים', 'שמיר, פטרוזיליה וחמוציות', 3, 12, ['טבעוני', 'ללא גלוטן']),
+    d(side, 'ירקות שורש בתנור', 'דבש תמרים וטימין', 4, 14, ['טבעוני']),
+    d(dessert, 'מוס שוקולד מריר', 'פרלין לוז ומלח ים', 6, 22, ['פרווה', 'מכיל אגוזים']),
+    d(dessert, 'פבלובה פירות יער', 'קרם וניל וקוליס', 7, 24, ['פרווה', 'ללא גלוטן']),
+    d(bar, 'בר שתייה קלה', 'מים, מוגזים, לימונדה נענע', 6, 15, ['טבעוני']),
+    d(bar, 'בר קוקטיילים', 'ברמן, 4 קוקטיילים לבחירה', 25, 55, []),
+    d(dessert, 'מגש מאפים מתוקים', 'כ-30 יחידות במגש', 60, 180, ['חלבי'], 'unit'),
+  ];
+  const extra = (name, desc, cost, price, unit) => ({ id: uid(), name, desc, cost, price, unit });
+  const extras = [
+    extra('מלצר/ית', 'צוות הגשה מקצועי', 55, 85, 'hour'),
+    extra('שף בשטח', 'שף שמבשל ומגיש באירוע', 120, 220, 'hour'),
+    extra('ברמן/ית', 'הפעלת בר', 60, 95, 'hour'),
+    extra('כלי הגשה ומפות', 'כלים, סכו״ם, מפות ומפיות', 9, 18, 'person'),
+    extra('הובלה ולוגיסטיקה', 'הגעה, הקמה ופירוק', 300, 600, 'fixed'),
+    extra('עיצוב שולחנות', 'פרחים, נרות ועיצוב בסיסי', 500, 1200, 'fixed'),
+  ];
+
+  const packages = PACKAGE_IDEAS.slice(0, 3).map((p) => ideaToPackage(p, cats));
+
+  return {
+    version: DATA_VERSION,
+    settings: {
+      business: {
+        name: 'השם של העסק שלך',
+        tagline: 'קייטרינג שף לאירועים',
+        phone: '',
+        email: '',
+        address: '',
+        taxId: '',
+        website: '',
+        chefName: '',
+      },
+      logo: '',
+      brandColor: '#B08D57',
+      vatRate: 18,
+      depositPercent: 30,
+      validityDays: 14,
+      pin: '',
+      nextQuoteNo: 1001,
+      terms:
+        'ההצעה תקפה ל-14 יום ממועד הוצאתה.\nלשריון התאריך נדרשת מקדמה של 30% מסכום ההזמנה.\nמספר סועדים סופי יימסר עד 7 ימים לפני האירוע.\nביטול עד 30 יום לפני האירוע — החזר מלא של המקדמה.\nהמחירים אינם כוללים מע״מ אלא אם צוין אחרת.',
+      thanks: 'תודה שבחרתם בנו — נשמח לבשל לכם אירוע בלתי נשכח!',
+      sampleData: true,
+    },
+    categories: cats,
+    dishes,
+    extras,
+    packages,
+    clients: [],
+    quotes: [],
+  };
+}
+
+export function ideaToPackage(idea, categories) {
+  const quotas = {};
+  for (const c of categories) {
+    if (idea.quotas[c.name]) quotas[c.id] = idea.quotas[c.name];
+  }
+  return {
+    id: uid(),
+    name: idea.name,
+    description: idea.description,
+    price: idea.price,
+    quotas,
+    extraIds: [],
+    color: idea.color || '#B08D57',
+    active: true,
+  };
+}
+
+function migrate(s) {
+  const base = seed();
+  s.settings = { ...base.settings, ...s.settings, business: { ...base.settings.business, ...(s.settings?.business || {}) } };
+  for (const k of ['categories', 'dishes', 'extras', 'packages', 'clients', 'quotes']) {
+    if (!Array.isArray(s[k])) s[k] = [];
+  }
+  s.version = DATA_VERSION;
+  return s;
+}
+
+export function validateBackup(obj) {
+  return (
+    obj &&
+    typeof obj === 'object' &&
+    obj.settings &&
+    Array.isArray(obj.categories) &&
+    Array.isArray(obj.dishes)
+  );
+}
+
+let fallbackMode = false;
+
+export async function loadState() {
+  try {
+    const v = await idbGet(KEY);
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+    return v ? migrate(v) : seed();
+  } catch (e) {
+    console.warn('IndexedDB unavailable, using localStorage', e);
+    fallbackMode = true;
+    try {
+      const raw = localStorage.getItem('chef-menu-state');
+      return raw ? migrate(JSON.parse(raw)) : seed();
+    } catch {
+      return seed();
+    }
+  }
+}
+
+export function importState(obj) {
+  return migrate(obj);
+}
+
+export function freshState() {
+  const s = seed();
+  s.categories = [];
+  s.dishes = [];
+  s.extras = [];
+  s.packages = [];
+  s.settings.sampleData = false;
+  return s;
+}
+
+export function sampleState() {
+  return seed();
+}
+
+let onSaveError = () => {};
+export function setSaveErrorHandler(fn) {
+  onSaveError = fn;
+}
+
+async function writeNow(state) {
+  try {
+    if (fallbackMode) localStorage.setItem('chef-menu-state', JSON.stringify(state));
+    else await idbPut(KEY, state);
+  } catch (e) {
+    console.error(e);
+    onSaveError(e);
+  }
+}
+
+export const saveState = debounce(writeNow, 300);
+export const saveNow = writeNow;
