@@ -1,7 +1,7 @@
 // תפריט השף — אפליקציה לבניית תפריטים והצעות מחיר לאירועים
 import { loadState, saveState, saveNow, setSaveErrorHandler, TAGS, EVENT_TYPES, UNIT_LABELS, EXTRA_UNIT_LABELS, PACKAGE_IDEAS, PACKAGE_NAME_IDEAS, ideaToPackage, validateBackup, importState, freshState, sampleState } from './store.js';
 import { calcQuote, newQuote, estimatePackageCost, suggestPrice } from './calc.js';
-import { quoteDocHtml, makePdf, makeDocx, canShareFiles, shareFile, downloadFile, shareMessage, whatsappUrl, mailtoUrl, quoteTitle } from './docs.js';
+import { quoteDocHtml, makePdf, makeDocx, canShareFiles, shareFile, downloadFile, shareMessage, whatsappUrl, mailtoUrl, quoteTitle, openExternal, IN_ARTIFACT } from './docs.js';
 import { uid, esc, money, num, pct, fmtShortDate, fmtDate, resizeImage, todayIso } from './utils.js';
 import { icon } from './icons.js';
 
@@ -1272,14 +1272,29 @@ function fileReadyModal(file) {
     body: `
       <div class="notice">${icon(file.name.endsWith('.pdf') ? 'pdf' : 'word')}<div><strong>${esc(file.name)}</strong><div class="muted small">${kb} KB</div></div></div>
       ${canShare ? `<button type="button" class="btn btn-wa btn-lg" data-action="shareFile">${icon('share')} שליחה בוואטסאפ / מייל עם הקובץ</button><p class="small muted" style="margin:0">ייפתח חלון השיתוף של המכשיר. בוחרים וואטסאפ, דואר או כל אפליקציה אחרת, והקובץ מצורף.</p>` : ''}
-      <button type="button" class="btn btn-lg" data-action="downloadFile">${icon('download')} ${canShare ? 'שמירה לקבצים / הורדה' : 'הורדת הקובץ'}</button>
+      ${
+        IN_ARTIFACT
+          ? `<button type="button" class="btn btn-wa btn-lg" data-action="downloadFile">${icon('share')} שמירה ושליחה של הקובץ</button><p class="small muted" style="margin:0">באפליקציית Claude ייפתח חלון השיתוף, ושם בוחרים וואטסאפ, דואר או "שמירה בקבצים". בדפדפן הקובץ יורד, ואז מצרפים אותו להודעה.</p>`
+          : `<button type="button" class="btn btn-lg" data-action="downloadFile">${icon('download')} ${canShare ? 'שמירה לקבצים / הורדה' : 'הורדת הקובץ'}</button>`
+      }
       <div class="btn-row">
         <button type="button" class="btn" data-action="waText" ${q.client.phone ? '' : 'disabled'}>${icon('whatsapp')} הודעת וואטסאפ</button>
         <button type="button" class="btn" data-action="mailText">${icon('mail')} מייל</button>
       </div>
-      ${!canShare ? '<p class="small muted">בדפדפן הזה אי אפשר לצרף את הקובץ אוטומטית. הורד אותו וצרף אותו להודעה.</p>' : ''}`,
+      ${!canShare && !IN_ARTIFACT ? '<p class="small muted">בדפדפן הזה אי אפשר לצרף את הקובץ אוטומטית. הורד אותו וצרף אותו להודעה.</p>' : ''}`,
     foot: `<button type="button" class="btn" data-action="closeModal">סגירה</button>`,
   });
+}
+
+async function saveFile(file) {
+  try {
+    const ok = await downloadFile(file);
+    if (ok && IN_ARTIFACT) toast('הקובץ נשמר');
+    return ok;
+  } catch (e) {
+    toast(e.message || 'השמירה נכשלה', true);
+    return false;
+  }
 }
 
 function markSent() {
@@ -1509,9 +1524,9 @@ const actions = {
       try {
         await shareFile(file, 'גיבוי נתוני תפריט השף');
       } catch (e) {
-        if (e.name !== 'AbortError') downloadFile(file);
+        if (e.name !== 'AbortError') await saveFile(file);
       }
-    } else downloadFile(file);
+    } else await saveFile(file);
     render();
   },
   resetEmpty: async () => {
@@ -1653,12 +1668,15 @@ const actions = {
       if (e.name !== 'AbortError') toast('השיתוף נכשל — נסה להוריד את הקובץ', true);
     }
   },
-  downloadFile: () => app.lastFile && downloadFile(app.lastFile),
+  downloadFile: async () => {
+    if (!app.lastFile) return;
+    if ((await saveFile(app.lastFile)) && IN_ARTIFACT) markSent();
+  },
   waText: () => {
     const q = app.quote;
     if (!q.client.phone) return toast('חסר מספר טלפון ללקוח', true);
     const msg = shareMessage(S(), q, calcQuote(S(), q));
-    window.open(whatsappUrl(q.client.phone, msg), '_blank');
+    openExternal(whatsappUrl(q.client.phone, msg));
     markSent();
   },
   mailText: () => {
@@ -1883,7 +1901,7 @@ async function init() {
     persist();
   }
   render();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  if (!IN_ARTIFACT && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }

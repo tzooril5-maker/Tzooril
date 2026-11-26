@@ -458,7 +458,11 @@ export async function makeDocx(state, q, c) {
 }
 
 /* ---------------- שליחה ---------------- */
+/** בגרסה שמתארחת ב-claude.ai אין שיתוף ישיר — הקבצים נשמרים דרך חלון השמירה */
+export const IN_ARTIFACT = !!window.__CHEF_ARTIFACT__;
+
 export function canShareFiles(file) {
+  if (IN_ARTIFACT) return false;
   try {
     return !!(navigator.canShare && navigator.canShare({ files: [file] }));
   } catch {
@@ -470,7 +474,19 @@ export async function shareFile(file, text) {
   await navigator.share({ files: [file], title: file.name, text });
 }
 
-export function downloadFile(file) {
+/** מחזיר true אם הקובץ נשמר / הועבר להורדה */
+export async function downloadFile(file) {
+  if (IN_ARTIFACT) {
+    const dl = window.claude?.use ? await window.claude.use('downloads') : null;
+    if (!dl) throw new Error('שמירת קבצים אינה זמינה בתצוגה הזו');
+    try {
+      await dl.save({ filename: file.name, data: file });
+      return true;
+    } catch (e) {
+      if (e?.code === 'declined') return false;
+      throw new Error(e?.message || 'השמירה נכשלה');
+    }
+  }
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
@@ -479,6 +495,18 @@ export function downloadFile(file) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return true;
+}
+
+/** פתיחת קישור חיצוני (וואטסאפ) בלשונית חדשה */
+export function openExternal(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 export function shareMessage(state, q, c) {
