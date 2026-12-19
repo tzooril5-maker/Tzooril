@@ -465,3 +465,7 @@ dialog[open] { animation: pop .18s ease-out; }
   .sumbar .btn .lbl, .sumbar .vat { display: none; }
   main { padding-bottom: calc(100px + var(--safe-b)); }
 }
+.pkg-dishes { border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.pkg-dishes summary { cursor: pointer; min-height: 32px; }
+.pkg-dish-cat { margin-top: 10px; }
+.pkg-dish-cat .check { min-height: 40px; font-size: .95rem; }

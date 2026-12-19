@@ -166,7 +166,10 @@ export function estimatePackageCost(state, pkg) {
   for (const cat of state.categories) {
     const quota = Number(pkg.quotas?.[cat.id]) || 0;
     if (!quota) continue;
-    const ds = state.dishes.filter((d) => d.catId === cat.id && d.active !== false && d.unit !== 'unit');
+    const only = pkg.dishIds?.length ? new Set(pkg.dishIds) : null;
+    const ds = state.dishes.filter(
+      (d) => d.catId === cat.id && d.active !== false && d.unit !== 'unit' && (!only || only.has(d.id))
+    );
     if (!ds.length) continue;
     const avg = ds.reduce((a, d) => a + (Number(d.cost) || 0), 0) / ds.length;
     c += avg * quota;

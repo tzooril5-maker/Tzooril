@@ -190,7 +190,7 @@ function seed() {
 
   const packages = PACKAGE_IDEAS.slice(0, 3).map((p) => ideaToPackage(p, cats));
 
-  return {
+  return addPremiumMenu({
     version: DATA_VERSION,
     settings: {
       business: {
@@ -222,7 +222,7 @@ function seed() {
     packages,
     clients: [],
     quotes: [],
-  };
+  });
 }
 
 export function ideaToPackage(idea, categories) {
@@ -242,12 +242,129 @@ export function ideaToPackage(idea, categories) {
   };
 }
 
+/** תפריט פרימיום — חלוקה ומנות קבועות */
+export const PREMIUM_MENU = {
+  name: 'תפריט פרימיום',
+  description: '3 מנות לנשנוש, 3 מנות ביניים, 3 עיקריות, 2 תוספות וקינוחים לסיום.',
+  color: '#B8902F',
+  sections: [
+    {
+      name: 'מתחילים לנשנש',
+      pick: 3,
+      dishes: [
+        'טרטר סינטה על קרוסטיני עם איולי כמהין',
+        "פני פורי עם סביצ'ה של דגי ים טריים וירקות גינה",
+        "קרפצ'יו סינטה טרייה לצד קונפי שום ובלסמי מצומצם",
+        'שיפודוני עוף בגלייז טריאקי ושומשום קלוי',
+        'חציל בלאדי בגריל עם טחינה הר ברכה לצד ברוסקטה',
+        "לבבות ארטישוק עם שמן עשבי תיבול וצ'ילי גס",
+      ],
+    },
+    {
+      name: 'מנות ביניים',
+      pick: 3,
+      dishes: [
+        "קרפצ'יו סלק עם רוקט, צנוברים ושמן כמהין",
+        'כבד אווז צרוב על בריוש עם ריבת תאנים',
+        'סלט קיסר עם חזה אווז מעושן',
+        'נשנושי פילה עוף בנוסח מרוקאי',
+        'סיגר אסאדו עם טחינת סלק וסילאן',
+      ],
+    },
+    {
+      name: 'עיקריות',
+      pick: 3,
+      dishes: [
+        'אנטריקוט מיושן 21 יום ברוטב יין אדום',
+        'פילה בקר בקרום עשבי תיבול ורוטב פלפלים',
+        'צלעות טלה בייבי עם מלח גס אטלנטי',
+        'פרגית בגריל בדבש, הדרים ורוזמרין',
+        "פיקניה לצד רוטב צ'ימיצ'ורי",
+      ],
+    },
+    {
+      name: 'תוספות',
+      pick: 2,
+      dishes: [
+        "סט מטוגנים: צ'יפס, כדורי פירה וסיגרים",
+        'ירקות שורש צלויים בגריל',
+        'אורז פרסי עם צימוקים, שקדים וזעפרן',
+        'תפוחי אדמה מעשה פריז בפפריקה מעושנת',
+      ],
+    },
+    {
+      name: 'ולסיום, המתוק',
+      pick: 4,
+      dishes: [
+        'קינוחים אישיים בטעמי הפתעה',
+        'מלבי פרווה',
+        "פאדג' שוקולד לצד גלידת וניל",
+        'פלטות פירות העונה',
+      ],
+    },
+  ],
+};
+
+/** מוסיף את תפריט הפרימיום (קטגוריות, מנות וחבילה) בלי לגעת בשאר הנתונים */
+export function addPremiumMenu(s) {
+  const M = PREMIUM_MENU;
+  const catOf = [];
+  M.sections.forEach((sec, i) => {
+    let cat = s.categories.find((c) => c.name === sec.name);
+    if (!cat) {
+      cat = { id: uid(), name: sec.name, premium: true };
+      // ממקמים את הקטגוריה החדשה לפי סדר התפריט
+      let pos = -1;
+      for (let j = i + 1; j < M.sections.length && pos < 0; j++) {
+        const nxt = s.categories.find((c) => c.name === M.sections[j].name);
+        if (nxt) pos = s.categories.indexOf(nxt);
+      }
+      if (pos < 0 && i > 0 && catOf[i - 1]) pos = s.categories.indexOf(catOf[i - 1]) + 1;
+      if (pos < 0) s.categories.push(cat);
+      else s.categories.splice(pos, 0, cat);
+    }
+    catOf[i] = cat;
+  });
+  const dishIds = [];
+  const quotas = {};
+  M.sections.forEach((sec, i) => {
+    const cat = catOf[i];
+    for (const name of sec.dishes) {
+      let d = s.dishes.find((x) => x.catId === cat.id && x.name === name);
+      if (!d) {
+        d = { id: uid(), catId: cat.id, name, desc: '', img: '', cost: 0, price: 0, unit: 'person', tags: [], active: true, premium: true };
+        s.dishes.push(d);
+      }
+      dishIds.push(d.id);
+    }
+    quotas[cat.id] = sec.pick;
+  });
+  if (!s.packages.some((p) => p.name === M.name)) {
+    s.packages.unshift({
+      id: uid(),
+      name: M.name,
+      description: M.description,
+      price: 0,
+      quotas,
+      extraIds: [],
+      dishIds,
+      color: M.color,
+      active: true,
+      premium: true,
+    });
+  }
+  s.settings.premiumMenuV1 = true;
+  return s;
+}
+
 function migrate(s) {
+  const hadPremium = !!s.settings?.premiumMenuV1;
   const base = seed();
   s.settings = { ...base.settings, ...s.settings, business: { ...base.settings.business, ...(s.settings?.business || {}) } };
   for (const k of ['categories', 'dishes', 'extras', 'packages', 'clients', 'quotes']) {
     if (!Array.isArray(s[k])) s[k] = [];
   }
+  if (!hadPremium) addPremiumMenu(s);
   s.version = DATA_VERSION;
   return s;
 }

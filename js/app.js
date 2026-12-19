@@ -282,7 +282,7 @@ function adminPackages() {
       return `
       <button class="pkg-card ${p.active === false ? 'inactive' : ''}" style="--pc:${esc(p.color)}" data-action="editPackage" data-id="${p.id}" aria-label="עריכת חבילת ${esc(p.name)}">
         <h3>${esc(p.name)} ${p.active === false ? '<span class="badge">מוסתרת</span>' : ''}</h3>
-        <div class="pkg-price num">${money(p.price)} <small>לסועד</small></div>
+        ${p.price ? `<div class="pkg-price num">${money(p.price)} <small>לסועד</small></div>` : `<div class="badge badge-lost">חסר מחיר לסועד — לחץ לעריכה</div>`}
         <p class="muted small" style="margin:0">${esc(p.description || '')}</p>
         <div class="pkg-quotas">${quotaChips(p)}</div>
         <div class="small">עלות משוערת ${money(est)} · רווח <span class="${marginCls(m)}">${pct(m)}</span></div>
@@ -658,7 +658,7 @@ function stepPackage() {
         <button class="pkg-card" style="--pc:${esc(p.color)}" aria-pressed="${q.packageId === p.id}" data-action="choosePackage" data-id="${p.id}">
           <span class="pkg-check">${icon('check')}</span>
           <h3>${esc(p.name)}</h3>
-          ${q.showPrices ? `<div class="pkg-price num">${money(p.price)} <small>לסועד + מע״מ</small></div>` : ''}
+          ${q.showPrices && p.price ? `<div class="pkg-price num">${money(p.price)} <small>לסועד + מע״מ</small></div>` : ''}
           <p class="muted small" style="margin:0">${esc(p.description || '')}</p>
           <div class="pkg-quotas">${quotaChips(p)}</div>
         </button>`
@@ -696,8 +696,10 @@ function stepMenu() {
   const c = calcQuote(st, q);
   const selected = new Set(q.items.map((i) => i.dishId));
   const filterTags = ['מומלץ השף', 'טבעוני', 'צמחוני', 'ללא גלוטן', 'דגים', 'בשרי', 'חלבי'];
+  const only = c.pkg?.dishIds?.length ? new Set(c.pkg.dishIds) : null;
   const pass = (d) => app.menuFilter.every((t) => (d.tags || []).includes(t));
-  const cats = st.categories.filter((cat) => st.dishes.some((d) => d.catId === cat.id && d.active !== false));
+  const shown = (d) => d.active !== false && (!only || only.has(d.id) || selected.has(d.id));
+  const cats = st.categories.filter((cat) => st.dishes.some((d) => d.catId === cat.id && shown(d)));
   const bar = cats
     .map((cat) => {
       const qu = c.quotaUse[cat.id];
@@ -708,7 +710,7 @@ function stepMenu() {
     .join('');
   const sections = cats
     .map((cat) => {
-      const ds = st.dishes.filter((d) => d.catId === cat.id && d.active !== false && (pass(d) || selected.has(d.id)));
+      const ds = st.dishes.filter((d) => d.catId === cat.id && shown(d) && (pass(d) || selected.has(d.id)));
       const qu = c.quotaUse[cat.id];
       const n = q.items.filter((i) => findById(st.dishes, i.dishId)?.catId === cat.id).length;
       let quotaTxt = '';
@@ -1098,6 +1100,19 @@ function packageModal(id) {
           )
           .join('')}
       </fieldset>
+      <details class="pkg-dishes" ${p.dishIds?.length ? 'open' : ''}>
+        <summary class="field-label">מנות בחבילה ${p.dishIds?.length ? `(${p.dishIds.length} נבחרו)` : '(כל המנות)'}</summary>
+        <p class="small muted">מסמנים אילו מנות יוצגו ללקוח כשהוא בוחר בחבילה הזו. אם לא מסמנים אף מנה, יוצגו כל המנות.</p>
+        ${st.categories
+          .map((c) => {
+            const ds = st.dishes.filter((d) => d.catId === c.id);
+            if (!ds.length) return '';
+            return `<div class="pkg-dish-cat"><strong>${esc(c.name)}</strong>${ds
+              .map((d) => `<label class="check"><input type="checkbox" name="d_${d.id}" data-input="pkgCalc" ${(p.dishIds || []).includes(d.id) ? 'checked' : ''}> ${esc(d.name)}</label>`)
+              .join('')}</div>`;
+          })
+          .join('')}
+      </details>
       ${
         st.extras.length
           ? `<fieldset class="field" style="border:1px solid var(--line);border-radius:12px;padding:12px"><legend class="field-label">שירותים שכלולים בחבילה</legend>
@@ -1127,6 +1142,7 @@ function packageModal(id) {
         color: fd.get('color'),
         quotas,
         extraIds: st.extras.filter((e) => fd.get('ex_' + e.id) === 'on').map((e) => e.id),
+        dishIds: st.dishes.filter((d) => fd.get('d_' + d.id) === 'on').map((d) => d.id),
         active: fd.get('active') === 'on',
       };
       if (id) Object.assign(p, data);
@@ -1146,7 +1162,8 @@ function updatePkgEstimate() {
   const st = S();
   const quotas = {};
   for (const c of st.categories) quotas[c.id] = num(form['q_' + c.id]?.value);
-  const est = estimatePackageCost(st, { quotas });
+  const dishIds = st.dishes.filter((d) => form['d_' + d.id]?.checked).map((d) => d.id);
+  const est = estimatePackageCost(st, { quotas, dishIds });
   const price = num(form.price.value);
   const target = st.settings.targetMargin || 60;
   const sug = est ? suggestPrice(est, target) : 0;
@@ -1355,11 +1372,11 @@ const actions = {
 
   // ניהול
   clearSample: async () => {
-    if (!(await confirmDialog('למחוק את כל המנות, הקטגוריות, החבילות ופריטי המעטפת לדוגמה? (לקוחות והצעות לא יימחקו)'))) return;
+    if (!(await confirmDialog('למחוק את המנות, החבילות ופריטי המעטפת לדוגמה? תפריט הפרימיום, הלקוחות וההצעות יישארו.'))) return;
     const st = S();
-    st.dishes = [];
-    st.categories = [];
-    st.packages = [];
+    st.dishes = st.dishes.filter((d) => d.premium);
+    st.packages = st.packages.filter((p) => p.premium);
+    st.categories = st.categories.filter((c) => st.dishes.some((d) => d.catId === c.id));
     st.extras = [];
     st.settings.sampleData = false;
     persist();
@@ -1883,6 +1900,7 @@ function bindEvents() {
 async function init() {
   applyPrefs();
   app.state = await loadState();
+  saveNow(app.state); // שומר מיד עדכוני נתונים (למשל תפריט חדש שנוסף בגרסה)
   if (app.state.settings.targetMargin == null) app.state.settings.targetMargin = 65;
   setSaveErrorHandler(() => toast('השמירה נכשלה — ייתכן שהזיכרון במכשיר מלא. מומלץ לגבות.', true));
   applyBrand();
