@@ -469,3 +469,4 @@ dialog[open] { animation: pop .18s ease-out; }
 .pkg-dishes summary { cursor: pointer; min-height: 32px; }
 .pkg-dish-cat { margin-top: 10px; }
 .pkg-dish-cat .check { min-height: 40px; font-size: .95rem; }
+.qd-pkg-note { margin: 10px 0 6px; padding: 8px 12px; border-inline-start: 4px solid; background: #FBF8F3; color: #7A3E3E; font-weight: 700; font-size: 13px; }

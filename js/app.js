@@ -685,7 +685,7 @@ function dishPriceLabel(d, c, selected) {
         if (entry?.included) return '<span class="incl">✓ כלול בחבילה</span>';
       } else if (qu.used < qu.quota) return '<span class="incl">כלול בחבילה</span>';
     }
-    return `תוספת <span class="num">${money(d.price)}</span> לסועד`;
+    return d.price ? `תוספת <span class="num">${money(d.price)}</span> לסועד` : 'בתוספת תשלום';
   }
   return `<span class="num">${money(d.price)}</span> לסועד`;
 }
@@ -735,7 +735,8 @@ function stepMenu() {
       ${filterTags.map((t) => `<button type="button" class="chip" aria-pressed="${app.menuFilter.includes(t)}" data-action="menuFilter" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
     </div>
     <div class="cat-bar" aria-label="מעבר לקטגוריה">${bar}</div>
-    ${sections || `<div class="card empty">${icon('book')}<p>עדיין אין מנות. הוסף מנות במסך הניהול.</p></div>`}`;
+    ${sections || `<div class="card empty">${icon('book')}<p>עדיין אין מנות. הוסף מנות במסך הניהול.</p></div>`}
+    ${c.pkg?.note ? `<div class="notice warn">${icon('bell')}<div>${esc(c.pkg.note)}</div></div>` : ''}`;
 }
 
 function dishCard(d, c, isSel) {
@@ -1085,6 +1086,7 @@ function packageModal(id) {
       <label class="field"><span>שם החבילה *</span><input name="name" id="pkg-name" value="${esc(p.name)}" required></label>
       <div class="chips" aria-label="רעיונות לשמות">${PACKAGE_NAME_IDEAS.map((n) => `<button type="button" class="chip" data-action="fillInput" data-target="pkg-name" data-val="${esc(n)}">${esc(n)}</button>`).join('')}</div>
       <label class="field"><span>תיאור קצר ללקוח</span><textarea name="description" rows="2">${esc(p.description)}</textarea></label>
+      <label class="field"><span>הערה בתחתית התפריט (אופציונלי)</span><textarea name="note" rows="2" placeholder="למשל: חשוב לעדכן על סועדים עם רגישויות">${esc(p.note || '')}</textarea></label>
       <div class="grid grid-2">
         ${moneyInput('price', p.price, 'מחיר לסועד (לפני מע״מ)', 'data-input="pkgCalc"')}
         <label class="field"><span>צבע החבילה</span><input type="color" name="color" value="${esc(p.color || '#B08D57')}"></label>
@@ -1138,6 +1140,7 @@ function packageModal(id) {
       const data = {
         name,
         description: fd.get('description').trim(),
+        note: fd.get('note').trim(),
         price: num(fd.get('price')),
         color: fd.get('color'),
         quotas,

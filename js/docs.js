@@ -116,6 +116,7 @@ export function quoteDocHtml(state, q, c) {
     <h2 class="qd-h2" style="border-color:${brand}">התפריט${c.pkg ? ` — חבילת ${esc(c.pkg.name)}` : ''}</h2>
     ${c.pkg?.description ? `<p class="qd-pkg-desc">${esc(c.pkg.description)}</p>` : ''}
     ${menu || '<p class="qd-empty">טרם נבחרו מנות.</p>'}
+    ${c.pkg?.note ? `<p class="qd-pkg-note qd-avoid" style="border-color:${brand}">${esc(c.pkg.note)}</p>` : ''}
 
     ${
       c.extraLines.length
@@ -367,6 +368,7 @@ export async function makeDocx(state, q, c) {
     }
   }
   if (!c.sections.length) body.push(para('טרם נבחרו מנות.', { color: '6B625A' }));
+  if (c.pkg?.note) body.push(para(c.pkg.note, { bold: true, color: '7A3E3E', before: 160, after: 120 }));
 
   if (c.extraLines.length) {
     body.push(h3('שירות ומעטפת'));

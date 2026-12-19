@@ -244,6 +244,7 @@ export function ideaToPackage(idea, categories) {
 
 /** תפריט פרימיום — חלוקה ומנות קבועות */
 export const PREMIUM_MENU = {
+  flag: 'premiumMenuV1',
   name: 'תפריט פרימיום',
   description: '3 מנות לנשנוש, 3 מנות ביניים, 3 עיקריות, 2 תוספות וקינוחים לסיום.',
   color: '#B8902F',
@@ -305,9 +306,101 @@ export const PREMIUM_MENU = {
   ],
 };
 
-/** מוסיף את תפריט הפרימיום (קטגוריות, מנות וחבילה) בלי לגעת בשאר הנתונים */
-export function addPremiumMenu(s) {
-  const M = PREMIUM_MENU;
+export const GOLD_MENU = {
+  flag: 'goldMenuV1',
+  name: 'תפריט gold',
+  description: '3 מנות פתיחה, 6 סלטים במרכז השולחן, 5 בשרים, לחמים ופינה מתוקה. מנות משודרגות ובשר פרימיום בתוספת תשלום.',
+  note: 'חשוב לעדכן את השף בסגירת האירוע אם קיימים סועדים עם רגישות (טבעוני, צמחוני, צליאקי).',
+  color: '#D4AF37',
+  sections: [
+    {
+      name: 'מנות פתיחה',
+      pick: 3,
+      dishes: [
+        'פיתה עראיס וטחינה סלק',
+        'דואט ירקות מדורה',
+        'סיגר בשר אסאדו לצד לימון כבוש ועריסה',
+        "קרפצ'ו חציל עם סילאן, פיסטוק וערמונים",
+        "מיני כרוביות מטוגנות עם צ'ילי מתוק",
+        "סט מטוגנים (צ'יפס, טבעות בצל, כדורי פירה)",
+        "קרפצ'ו סלקים עם זרעי נבטים ובלסמי מצומצם",
+        'סטייק בטטה בלווי טחינה גולמית ודבש',
+        'פוטטו ממולא בשר טחון וצנוברים',
+      ],
+    },
+    {
+      name: 'מנות פתיחה משודרגות (בתוספת תשלום)',
+      pick: 0,
+      dishes: [
+        'קרואסון ממולא בסלמון מוקפץ',
+        'שווארמה דג עם בצל מוחמץ',
+        "קרפצ'ו סינטה",
+        'פלטת פיש פיש מטוגן בשמן עמוק ורוטב קרמלה',
+      ],
+    },
+    {
+      name: 'סלטים במרכז שולחן',
+      pick: 6,
+      dishes: [
+        'ירקות ישראלי קצוץ',
+        'טחינה הר ברכה ושמן זית',
+        'חומוס עם פטריות ועלי מנגולד מוקפץ',
+        'מטבוחה של מרסלה',
+        'עגבניות שרי עם פלפל חריף ובזיל',
+        'חמוצי הבית',
+        'כרוב לבן ופיצוחים',
+        'ירוקים עם פקאן מסוכר וחמוציות',
+        'חציל מטוגן/חריף',
+        'שערות גזר חמוץ מתוק וכוסברה',
+        'פלפל חריף מטוגן',
+        'סלט סלק זיג זג',
+        "קוביות בטטה צ'ילי ושומשום קלוי",
+      ],
+    },
+    {
+      name: 'בשרים',
+      pick: 5,
+      dishes: [
+        'חרבות פרגית במרינדה',
+        'נקניקיות מרגז',
+        'קבב טורקי',
+        'קציצות הבית',
+        'שיפודי לבבות',
+        'כנפונים ברוטב פיקנטי',
+        'כבדי עוף',
+        'טחול מרוקאי ממולא',
+        'סטייק דבזה',
+      ],
+    },
+    {
+      name: 'בשר פרימיום (בתוספת תשלום)',
+      pick: 0,
+      dishes: [
+        'סושי בשר עם פיסטוק',
+        'מדליוני שקד עגל עם מוח עצם',
+        'ברוסקטה כבד אווז',
+        'בייבי צלעות טלה',
+        'פילה בקר',
+        'נתח קצבים',
+      ],
+    },
+    {
+      name: 'לחמים לבחירה',
+      pick: 1,
+      dishes: ['מיני פרנה', 'פיתה ביס', 'לחמי מחמצת במגוון טעמים', 'לחמניות מתוקות (מזונות)'],
+    },
+    {
+      name: 'הפינה המתוקה של השף',
+      pick: 2,
+      dishes: ['פלטת פירות העונה', 'מגוון קינוחים אישיים ומיוחדים (פרווה)'],
+    },
+  ],
+};
+
+export const FIXED_MENUS = [PREMIUM_MENU, GOLD_MENU];
+
+/** מוסיף תפריט קבוע (קטגוריות, מנות וחבילה) בלי לגעת בשאר הנתונים */
+export function addMenuPackage(s, M) {
   const catOf = [];
   M.sections.forEach((sec, i) => {
     let cat = s.categories.find((c) => c.name === sec.name);
@@ -337,13 +430,14 @@ export function addPremiumMenu(s) {
       }
       dishIds.push(d.id);
     }
-    quotas[cat.id] = sec.pick;
+    if (sec.pick) quotas[cat.id] = sec.pick;
   });
   if (!s.packages.some((p) => p.name === M.name)) {
-    s.packages.unshift({
+    s.packages.splice(s.packages.filter((p) => p.premium).length, 0, {
       id: uid(),
       name: M.name,
       description: M.description,
+      note: M.note || '',
       price: 0,
       quotas,
       extraIds: [],
@@ -353,18 +447,26 @@ export function addPremiumMenu(s) {
       premium: true,
     });
   }
-  s.settings.premiumMenuV1 = true;
+  s.settings[M.flag] = true;
+  return s;
+}
+
+export function addPremiumMenu(s) {
+  for (const M of FIXED_MENUS) if (!s.settings?.[M.flag]) addMenuPackage(s, M);
   return s;
 }
 
 function migrate(s) {
-  const hadPremium = !!s.settings?.premiumMenuV1;
+  const had = FIXED_MENUS.filter((M) => s.settings?.[M.flag]).map((M) => M.flag);
   const base = seed();
   s.settings = { ...base.settings, ...s.settings, business: { ...base.settings.business, ...(s.settings?.business || {}) } };
   for (const k of ['categories', 'dishes', 'extras', 'packages', 'clients', 'quotes']) {
     if (!Array.isArray(s[k])) s[k] = [];
   }
-  if (!hadPremium) addPremiumMenu(s);
+  for (const M of FIXED_MENUS) {
+    s.settings[M.flag] = had.includes(M.flag);
+    if (!s.settings[M.flag]) addMenuPackage(s, M);
+  }
   s.version = DATA_VERSION;
   return s;
 }

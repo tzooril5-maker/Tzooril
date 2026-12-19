@@ -462,6 +462,7 @@ dialog[open] { animation: pop .18s ease-out; }
 .pkg-dishes summary { cursor: pointer; min-height: 32px; }
 .pkg-dish-cat { margin-top: 10px; }
 .pkg-dish-cat .check { min-height: 40px; font-size: .95rem; }
+.qd-pkg-note { margin: 10px 0 6px; padding: 8px 12px; border-inline-start: 4px solid; background: #FBF8F3; color: #7A3E3E; font-weight: 700; font-size: 13px; }
 
 </style>
 <div dir="rtl" lang="he">
@@ -892,6 +893,7 @@ function ideaToPackage(idea, categories) {
 
 /** תפריט פרימיום — חלוקה ומנות קבועות */
 const PREMIUM_MENU = {
+  flag: 'premiumMenuV1',
   name: 'תפריט פרימיום',
   description: '3 מנות לנשנוש, 3 מנות ביניים, 3 עיקריות, 2 תוספות וקינוחים לסיום.',
   color: '#B8902F',
@@ -953,9 +955,101 @@ const PREMIUM_MENU = {
   ],
 };
 
-/** מוסיף את תפריט הפרימיום (קטגוריות, מנות וחבילה) בלי לגעת בשאר הנתונים */
-function addPremiumMenu(s) {
-  const M = PREMIUM_MENU;
+const GOLD_MENU = {
+  flag: 'goldMenuV1',
+  name: 'תפריט gold',
+  description: '3 מנות פתיחה, 6 סלטים במרכז השולחן, 5 בשרים, לחמים ופינה מתוקה. מנות משודרגות ובשר פרימיום בתוספת תשלום.',
+  note: 'חשוב לעדכן את השף בסגירת האירוע אם קיימים סועדים עם רגישות (טבעוני, צמחוני, צליאקי).',
+  color: '#D4AF37',
+  sections: [
+    {
+      name: 'מנות פתיחה',
+      pick: 3,
+      dishes: [
+        'פיתה עראיס וטחינה סלק',
+        'דואט ירקות מדורה',
+        'סיגר בשר אסאדו לצד לימון כבוש ועריסה',
+        "קרפצ'ו חציל עם סילאן, פיסטוק וערמונים",
+        "מיני כרוביות מטוגנות עם צ'ילי מתוק",
+        "סט מטוגנים (צ'יפס, טבעות בצל, כדורי פירה)",
+        "קרפצ'ו סלקים עם זרעי נבטים ובלסמי מצומצם",
+        'סטייק בטטה בלווי טחינה גולמית ודבש',
+        'פוטטו ממולא בשר טחון וצנוברים',
+      ],
+    },
+    {
+      name: 'מנות פתיחה משודרגות (בתוספת תשלום)',
+      pick: 0,
+      dishes: [
+        'קרואסון ממולא בסלמון מוקפץ',
+        'שווארמה דג עם בצל מוחמץ',
+        "קרפצ'ו סינטה",
+        'פלטת פיש פיש מטוגן בשמן עמוק ורוטב קרמלה',
+      ],
+    },
+    {
+      name: 'סלטים במרכז שולחן',
+      pick: 6,
+      dishes: [
+        'ירקות ישראלי קצוץ',
+        'טחינה הר ברכה ושמן זית',
+        'חומוס עם פטריות ועלי מנגולד מוקפץ',
+        'מטבוחה של מרסלה',
+        'עגבניות שרי עם פלפל חריף ובזיל',
+        'חמוצי הבית',
+        'כרוב לבן ופיצוחים',
+        'ירוקים עם פקאן מסוכר וחמוציות',
+        'חציל מטוגן/חריף',
+        'שערות גזר חמוץ מתוק וכוסברה',
+        'פלפל חריף מטוגן',
+        'סלט סלק זיג זג',
+        "קוביות בטטה צ'ילי ושומשום קלוי",
+      ],
+    },
+    {
+      name: 'בשרים',
+      pick: 5,
+      dishes: [
+        'חרבות פרגית במרינדה',
+        'נקניקיות מרגז',
+        'קבב טורקי',
+        'קציצות הבית',
+        'שיפודי לבבות',
+        'כנפונים ברוטב פיקנטי',
+        'כבדי עוף',
+        'טחול מרוקאי ממולא',
+        'סטייק דבזה',
+      ],
+    },
+    {
+      name: 'בשר פרימיום (בתוספת תשלום)',
+      pick: 0,
+      dishes: [
+        'סושי בשר עם פיסטוק',
+        'מדליוני שקד עגל עם מוח עצם',
+        'ברוסקטה כבד אווז',
+        'בייבי צלעות טלה',
+        'פילה בקר',
+        'נתח קצבים',
+      ],
+    },
+    {
+      name: 'לחמים לבחירה',
+      pick: 1,
+      dishes: ['מיני פרנה', 'פיתה ביס', 'לחמי מחמצת במגוון טעמים', 'לחמניות מתוקות (מזונות)'],
+    },
+    {
+      name: 'הפינה המתוקה של השף',
+      pick: 2,
+      dishes: ['פלטת פירות העונה', 'מגוון קינוחים אישיים ומיוחדים (פרווה)'],
+    },
+  ],
+};
+
+const FIXED_MENUS = [PREMIUM_MENU, GOLD_MENU];
+
+/** מוסיף תפריט קבוע (קטגוריות, מנות וחבילה) בלי לגעת בשאר הנתונים */
+function addMenuPackage(s, M) {
   const catOf = [];
   M.sections.forEach((sec, i) => {
     let cat = s.categories.find((c) => c.name === sec.name);
@@ -985,13 +1079,14 @@ function addPremiumMenu(s) {
       }
       dishIds.push(d.id);
     }
-    quotas[cat.id] = sec.pick;
+    if (sec.pick) quotas[cat.id] = sec.pick;
   });
   if (!s.packages.some((p) => p.name === M.name)) {
-    s.packages.unshift({
+    s.packages.splice(s.packages.filter((p) => p.premium).length, 0, {
       id: uid(),
       name: M.name,
       description: M.description,
+      note: M.note || '',
       price: 0,
       quotas,
       extraIds: [],
@@ -1001,18 +1096,26 @@ function addPremiumMenu(s) {
       premium: true,
     });
   }
-  s.settings.premiumMenuV1 = true;
+  s.settings[M.flag] = true;
+  return s;
+}
+
+function addPremiumMenu(s) {
+  for (const M of FIXED_MENUS) if (!s.settings?.[M.flag]) addMenuPackage(s, M);
   return s;
 }
 
 function migrate(s) {
-  const hadPremium = !!s.settings?.premiumMenuV1;
+  const had = FIXED_MENUS.filter((M) => s.settings?.[M.flag]).map((M) => M.flag);
   const base = seed();
   s.settings = { ...base.settings, ...s.settings, business: { ...base.settings.business, ...(s.settings?.business || {}) } };
   for (const k of ['categories', 'dishes', 'extras', 'packages', 'clients', 'quotes']) {
     if (!Array.isArray(s[k])) s[k] = [];
   }
-  if (!hadPremium) addPremiumMenu(s);
+  for (const M of FIXED_MENUS) {
+    s.settings[M.flag] = had.includes(M.flag);
+    if (!s.settings[M.flag]) addMenuPackage(s, M);
+  }
   s.version = DATA_VERSION;
   return s;
 }
@@ -1385,6 +1488,7 @@ function quoteDocHtml(state, q, c) {
     <h2 class="qd-h2" style="border-color:${brand}">התפריט${c.pkg ? ` — חבילת ${esc(c.pkg.name)}` : ''}</h2>
     ${c.pkg?.description ? `<p class="qd-pkg-desc">${esc(c.pkg.description)}</p>` : ''}
     ${menu || '<p class="qd-empty">טרם נבחרו מנות.</p>'}
+    ${c.pkg?.note ? `<p class="qd-pkg-note qd-avoid" style="border-color:${brand}">${esc(c.pkg.note)}</p>` : ''}
 
     ${
       c.extraLines.length
@@ -1636,6 +1740,7 @@ async function makeDocx(state, q, c) {
     }
   }
   if (!c.sections.length) body.push(para('טרם נבחרו מנות.', { color: '6B625A' }));
+  if (c.pkg?.note) body.push(para(c.pkg.note, { bold: true, color: '7A3E3E', before: 160, after: 120 }));
 
   if (c.extraLines.length) {
     body.push(h3('שירות ומעטפת'));
@@ -2491,7 +2596,7 @@ function dishPriceLabel(d, c, selected) {
         if (entry?.included) return '<span class="incl">✓ כלול בחבילה</span>';
       } else if (qu.used < qu.quota) return '<span class="incl">כלול בחבילה</span>';
     }
-    return `תוספת <span class="num">${money(d.price)}</span> לסועד`;
+    return d.price ? `תוספת <span class="num">${money(d.price)}</span> לסועד` : 'בתוספת תשלום';
   }
   return `<span class="num">${money(d.price)}</span> לסועד`;
 }
@@ -2541,7 +2646,8 @@ function stepMenu() {
       ${filterTags.map((t) => `<button type="button" class="chip" aria-pressed="${app.menuFilter.includes(t)}" data-action="menuFilter" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
     </div>
     <div class="cat-bar" aria-label="מעבר לקטגוריה">${bar}</div>
-    ${sections || `<div class="card empty">${icon('book')}<p>עדיין אין מנות. הוסף מנות במסך הניהול.</p></div>`}`;
+    ${sections || `<div class="card empty">${icon('book')}<p>עדיין אין מנות. הוסף מנות במסך הניהול.</p></div>`}
+    ${c.pkg?.note ? `<div class="notice warn">${icon('bell')}<div>${esc(c.pkg.note)}</div></div>` : ''}`;
 }
 
 function dishCard(d, c, isSel) {
@@ -2891,6 +2997,7 @@ function packageModal(id) {
       <label class="field"><span>שם החבילה *</span><input name="name" id="pkg-name" value="${esc(p.name)}" required></label>
       <div class="chips" aria-label="רעיונות לשמות">${PACKAGE_NAME_IDEAS.map((n) => `<button type="button" class="chip" data-action="fillInput" data-target="pkg-name" data-val="${esc(n)}">${esc(n)}</button>`).join('')}</div>
       <label class="field"><span>תיאור קצר ללקוח</span><textarea name="description" rows="2">${esc(p.description)}</textarea></label>
+      <label class="field"><span>הערה בתחתית התפריט (אופציונלי)</span><textarea name="note" rows="2" placeholder="למשל: חשוב לעדכן על סועדים עם רגישויות">${esc(p.note || '')}</textarea></label>
       <div class="grid grid-2">
         ${moneyInput('price', p.price, 'מחיר לסועד (לפני מע״מ)', 'data-input="pkgCalc"')}
         <label class="field"><span>צבע החבילה</span><input type="color" name="color" value="${esc(p.color || '#B08D57')}"></label>
@@ -2944,6 +3051,7 @@ function packageModal(id) {
       const data = {
         name,
         description: fd.get('description').trim(),
+        note: fd.get('note').trim(),
         price: num(fd.get('price')),
         color: fd.get('color'),
         quotas,
