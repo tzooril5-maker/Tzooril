@@ -246,6 +246,8 @@ export function ideaToPackage(idea, categories) {
 export const PREMIUM_MENU = {
   flag: 'premiumMenuV1',
   name: 'תפריט פרימיום',
+  price: 370,
+  prices: {},
   description: '3 מנות לנשנוש, 3 מנות ביניים, 3 עיקריות, 2 תוספות וקינוחים לסיום.',
   color: '#B8902F',
   sections: [
@@ -309,6 +311,20 @@ export const PREMIUM_MENU = {
 export const GOLD_MENU = {
   flag: 'goldMenuV1',
   name: 'תפריט gold',
+  price: 250,
+  // מנות בתוספת תשלום — מחיר לסועד, לפני מע״מ
+  prices: {
+    'קרואסון ממולא בסלמון מוקפץ': 30,
+    'שווארמה דג עם בצל מוחמץ': 30,
+    "קרפצ'ו סינטה": 30,
+    'פלטת פיש פיש מטוגן בשמן עמוק ורוטב קרמלה': 30,
+    'סושי בשר עם פיסטוק': 45,
+    'מדליוני שקד עגל עם מוח עצם': 45,
+    'ברוסקטה כבד אווז': 45,
+    'נתח קצבים': 45,
+    'פילה בקר': 55,
+    'בייבי צלעות טלה': 60,
+  },
   description: '3 מנות פתיחה, 6 סלטים במרכז השולחן, 5 בשרים, לחמים ופינה מתוקה. מנות משודרגות ובשר פרימיום בתוספת תשלום.',
   note: 'חשוב לעדכן את השף בסגירת האירוע אם קיימים סועדים עם רגישות (טבעוני, צמחוני, צליאקי).',
   color: '#D4AF37',
@@ -425,7 +441,7 @@ export function addMenuPackage(s, M) {
     for (const name of sec.dishes) {
       let d = s.dishes.find((x) => x.catId === cat.id && x.name === name);
       if (!d) {
-        d = { id: uid(), catId: cat.id, name, desc: '', img: '', cost: 0, price: 0, unit: 'person', tags: [], active: true, premium: true };
+        d = { id: uid(), catId: cat.id, name, desc: '', img: '', cost: 0, price: M.prices?.[name] || 0, unit: 'person', tags: [], active: true, premium: true };
         s.dishes.push(d);
       }
       dishIds.push(d.id);
@@ -438,7 +454,7 @@ export function addMenuPackage(s, M) {
       name: M.name,
       description: M.description,
       note: M.note || '',
-      price: 0,
+      price: M.price || 0,
       quotas,
       extraIds: [],
       dishIds,
@@ -448,6 +464,29 @@ export function addMenuPackage(s, M) {
     });
   }
   s.settings[M.flag] = true;
+  return s;
+}
+
+/**
+ * ממלא מחירים של התפריטים הקבועים במכשיר שכבר יש בו נתונים.
+ * ממלא רק מחיר שעדיין 0 — מחיר שהוזן ידנית לא משתנה.
+ */
+export function fillMenuPrices(s) {
+  for (const M of FIXED_MENUS) {
+    const pkg = s.packages.find((p) => p.name === M.name);
+    if (pkg && !Number(pkg.price) && M.price) pkg.price = M.price;
+    for (const sec of M.sections) {
+      const cat = s.categories.find((c) => c.name === sec.name);
+      if (!cat) continue;
+      for (const name of sec.dishes) {
+        const price = M.prices?.[name];
+        if (!price) continue;
+        const d = s.dishes.find((x) => x.catId === cat.id && x.name === name);
+        if (d && !Number(d.price)) d.price = price;
+      }
+    }
+  }
+  s.settings.menuPricesV1 = true;
   return s;
 }
 
@@ -463,10 +502,12 @@ function migrate(s) {
   for (const k of ['categories', 'dishes', 'extras', 'packages', 'clients', 'quotes']) {
     if (!Array.isArray(s[k])) s[k] = [];
   }
+  const hadPrices = !!s.settings?.menuPricesV1 && had.length > 0;
   for (const M of FIXED_MENUS) {
     s.settings[M.flag] = had.includes(M.flag);
     if (!s.settings[M.flag]) addMenuPackage(s, M);
   }
+  if (!hadPrices) fillMenuPrices(s);
   s.version = DATA_VERSION;
   return s;
 }
