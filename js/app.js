@@ -282,7 +282,7 @@ function adminPackages() {
       return `
       <button class="pkg-card ${p.active === false ? 'inactive' : ''}" style="--pc:${esc(p.color)}" data-action="editPackage" data-id="${p.id}" aria-label="עריכת חבילת ${esc(p.name)}">
         <h3>${esc(p.name)} ${p.active === false ? '<span class="badge">מוסתרת</span>' : ''}</h3>
-        ${p.price ? `<div class="pkg-price num">${money(p.price)} <small>לסועד</small></div>` : `<div class="badge badge-lost">חסר מחיר לסועד — לחץ לעריכה</div>`}
+        ${p.price ? `<div class="pkg-price num">${money(p.price)} <small>לסועד</small></div>` : p.alaCarte ? `<div class="badge">תמחור לפי מגש / יחידה</div>` : `<div class="badge badge-lost">חסר מחיר לסועד — לחץ לעריכה</div>`}
         <p class="muted small" style="margin:0">${esc(p.description || '')}</p>
         <div class="pkg-quotas">${quotaChips(p)}</div>
         <div class="small">עלות משוערת ${money(est)} · רווח <span class="${marginCls(m)}">${pct(m)}</span></div>
@@ -675,8 +675,9 @@ function stepPackage() {
 function dishPriceLabel(d, c, selected) {
   const q = app.quote;
   if (!q.showPrices) return '';
+  if (!Number(d.price) && (d.unit === 'unit' || !c.pkg || c.pkg.alaCarte)) return 'מחיר בהצעה';
   if (d.unit === 'unit') return `<span class="num">${money(d.price)}</span> ליחידה`;
-  if (c.pkg) {
+  if (c.pkg && !c.pkg.alaCarte) {
     const qu = c.quotaUse[d.catId];
     if (qu) {
       if (selected) {
@@ -722,7 +723,7 @@ function stepMenu() {
             : left > 0
               ? `<span class="quota">נבחרו ${qu.used} מתוך ${qu.quota} — אפשר לבחור עוד ${left}</span>`
               : `<span class="quota full">✓ נבחרו כל ${qu.quota} המנות בחבילה</span>`;
-      } else if (c.pkg) quotaTxt = '<span class="quota">לא כלול בחבילה — בתוספת תשלום</span>';
+      } else if (c.pkg && !c.pkg.alaCarte) quotaTxt = '<span class="quota">לא כלול בחבילה — בתוספת תשלום</span>';
       return `
       <section class="menu-cat" id="mc-${cat.id}" aria-labelledby="mch-${cat.id}">
         <div class="menu-cat-head"><h2 id="mch-${cat.id}">${esc(cat.name)}</h2>${quotaTxt}</div>

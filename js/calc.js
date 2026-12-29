@@ -35,7 +35,7 @@ export function calcQuote(state, q) {
   const lines = [];
   const sections = []; // לתפריט: {cat, dishes:[{dish,item,included,total}]}
 
-  if (pkg) {
+  if (pkg && !(pkg.alaCarte && !Number(pkg.price))) {
     const t = (Number(pkg.price) || 0) * G;
     price += t;
     lines.push({

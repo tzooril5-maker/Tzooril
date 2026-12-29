@@ -54,7 +54,7 @@ export function quoteDocHtml(state, q, c) {
             </div>
             ${
               showFull && !included && total
-                ? `<div class="qd-dish-price">${c.pkg ? 'תוספת ' : ''}${money(total)}</div>`
+                ? `<div class="qd-dish-price">${c.pkg && !c.pkg.alaCarte ? 'תוספת ' : ''}${money(total)}</div>`
                 : ''
             }
           </div>`
@@ -361,7 +361,7 @@ export async function makeDocx(state, q, c) {
     for (const { dish, item, included, total, qty } of sec.dishes) {
       const nameRuns = [run(dish.name, { bold: true, size: 24 })];
       if (dish.unit === 'unit' && qty > 1) nameRuns.push(run(`  × ${qty}`, { size: 22, color: '6B625A' }));
-      if (showFull && !included && total) nameRuns.push(run(`   —   ${c.pkg ? 'תוספת ' : ''}${money(total)}`, { size: 22, color: brand }));
+      if (showFull && !included && total) nameRuns.push(run(`   —   ${c.pkg && !c.pkg.alaCarte ? 'תוספת ' : ''}${money(total)}`, { size: 22, color: brand }));
       body.push(para(nameRuns, { after: dish.desc || item.note ? 0 : 100, keepNext: !!(dish.desc || item.note) }));
       if (dish.desc) body.push(para(dish.desc, { size: 20, color: '6B625A', after: item.note ? 0 : 100 }));
       if (item.note) body.push(para(`הערה: ${item.note}`, { size: 20, italic: true, color: '7A3E3E', after: 100 }));
